@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AuraMind AI</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* Plan B : si cdnjs est bloqué, essayer jsDelivr, puis le fichier local static/chart.umd.min.js */
+if (!window.Chart) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>');
+}
+</script>
+<script>
+if (!window.Chart) {
+    document.write('<script src="/static/chart.umd.min.js"><\/script>');
+}
+</script>
+
+<style>
+/* =====================================================
+   AuraMind AI
+   Identité : bleu Majorelle (Marrakech) + safran.
+   Une seule surface forte : le rail bleu. Le reste reste calme.
+   ===================================================== */
+:root {
+    --ink: #12163a;
+    --muted: #6a6f90;
+    --line: #e3e5ef;
+    --paper: #f5f6fa;
+    --white: #ffffff;
+
+    --blue: #2a3bdc;
+    --blue-deep: #1b29b0;
+    --blue-soft: #eceefd;
+
+    --saffron: #f4b93a;
+    --saffron-soft: #fdf1d3;
+    --saffron-ink: #7a5600;
+
+    --green: #0b6b4b;
+    --green-soft: #e6f6ef;
+    --red: #b02c3c;
+    --red-soft: #fdecee;
+
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+    --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink);
+    background: var(--paper);
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--blue); font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+
+/* ---------- Écran de connexion ---------- */
+
+.auth {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--blue);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.auth.show { display: flex; }
+
+.auth-card {
+    background: var(--white);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 440px;
+    padding: 34px 32px;
+    margin: auto 0;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+
+.auth-card img {
+    width: 100%;
+    max-height: 190px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 22px;
+}
+
+.auth-card h2 {
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 30px;
+}
+
+.auth-card .btn { width: 100%; margin: 4px 0; }
+
+.auth-switch {
+    background: none;
+    border: 0;
+    color: var(--blue);
+    font-weight: 600;
+    margin-top: 10px;
+    width: 100%;
+}
+
+.auth-section {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 500;
+    margin: 6px 0 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+/* ---------- Rail de navigation ---------- */
+
+.layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+    width: 260px;
+    background: var(--blue);
+    color: #fff;
+    padding: 34px 18px 24px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    overflow-y: auto;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Motif de khatem (étoile à huit branches), très discret, en pied de rail */
+.sidebar::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 170px;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='white' stroke-opacity='.22' stroke-width='1'%3E%3Crect x='14' y='14' width='28' height='28'/%3E%3Crect x='14' y='14' width='28' height='28' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E");
+    -webkit-mask-image: linear-gradient(to top, #000, transparent);
+            mask-image: linear-gradient(to top, #000, transparent);
+}
+
+.logo {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 30px;
+    letter-spacing: -.01em;
+    padding: 0 14px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.logo i {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--saffron);
+    display: inline-block;
+}
+
+.logo small {
+    font-family: var(--sans);
+    font-style: normal;
+    font-weight: 600;
+    font-size: 12px;
+    color: rgba(255,255,255,.7);
+    margin-left: 2px;
+}
+
+.sidebar-img {
+    width: 100%;
+    height: 90px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0 0 8px;
+}
+
+.user-box {
+    margin-top: auto;
+    padding: 14px 0 0;
+    font-size: 13px;
+    color: rgba(255,255,255,.8);
+    position: relative;
+    z-index: 1;
+    overflow-wrap: anywhere;
+}
+
+.user-box .btn { width: 100%; margin: 10px 0 0; }
+
+.nav-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255,255,255,.58);
+    padding: 0 14px;
+    margin: 26px 0 8px;
+}
+
+.nav-btn {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: rgba(255,255,255,.82);
+    font: inherit;
+    font-weight: 500;
+    font-size: 14.5px;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 11px 14px;
+    margin: 2px 0;
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+    transition: background .15s, color .15s;
+}
+
+.nav-btn svg {
+    width: 19px; height: 19px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-btn:hover { background: rgba(255,255,255,.09); color: #fff; }
+
+.nav-btn.active { background: rgba(255,255,255,.15); color: #fff; font-weight: 600; }
+
+.nav-btn.active::before {
+    content: "";
+    position: absolute;
+    left: -18px; top: 9px; bottom: 9px;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--saffron);
+}
+
+/* ---------- Contenu ---------- */
+
+.main {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+    padding: 52px 64px 80px;
+}
+
+.content { max-width: 1060px; }
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 44px;
+}
+
+.topbar h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 46px;
+    line-height: 1.08;
+    letter-spacing: -.02em;
+}
+
+.topbar p {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 60ch;
+}
+
+.avatar {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: var(--saffron);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 20px;
+    flex: none;
+}
+
+.page { display: none; }
+.page.active { display: block; animation: rise .28s ease-out; }
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---------- Tableau de bord : un registre, pas quatre cartes ---------- */
+
+.ledger {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 52px;
+}
+
+.ledger > div { padding: 22px 28px 24px; border-left: 1px solid var(--line); }
+.ledger > div:first-child { border-left: 0; padding-left: 0; }
+
+.stat-label { color: var(--muted); font-size: 14px; font-weight: 500; }
+
+.stat-number {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 68px;
+    line-height: 1;
+    letter-spacing: -.03em;
+    margin-top: 14px;
+    font-variant-numeric: lining-nums;
+}
+
+/* ---------- Sections ---------- */
+
+.panel { padding: 0; margin: 0 0 56px; }
+
+.panel h3 {
+    margin: 0 0 6px;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 27px;
+    letter-spacing: -.01em;
+}
+
+.panel h3 .small { font-family: var(--sans); font-size: 14px; font-weight: 500; }
+
+.panel > .hint { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+.panel h3 + * { margin-top: 18px; }
+
+.grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+
+/* ---------- Formulaires ---------- */
+
+label { font-size: 13.5px; font-weight: 600; display: block; }
+
+input, select, textarea {
+    width: 100%;
+    padding: 12px 14px;
+    margin: 7px 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--white);
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+input::placeholder, textarea::placeholder { color: #a3a7c0; }
+
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 4px var(--blue-soft);
+}
+
+textarea { min-height: 150px; resize: vertical; }
+
+input[type="file"] { padding: 10px; background: var(--white); }
+
+input[type="checkbox"] { accent-color: var(--blue); }
+
+/* ---------- Boutons ---------- */
+
+button { font: inherit; cursor: pointer; }
+
+.btn {
+    border: 1px solid var(--blue);
+    background: var(--blue);
+    color: #fff;
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    margin: 4px 8px 4px 0;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+.btn:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.btn-secondary { background: var(--white); color: var(--ink); border-color: var(--line); }
+.btn-secondary:hover { background: var(--blue-soft); border-color: var(--blue); color: var(--blue-deep); }
+
+.btn-danger { background: transparent; color: var(--red); border-color: transparent; padding: 8px 12px; }
+.btn-icon { padding: 8px 10px; font-size: 15px; line-height: 1; }
+
+.btn-danger:hover { background: var(--red-soft); border-color: var(--red-soft); color: var(--red); }
+
+td .btn, .result .btn { padding: 8px 14px; font-size: 13px; margin: 2px 4px 2px 0; }
+
+.toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.toolbar input { margin: 0; flex: 1; min-width: 220px; }
+.toolbar .btn { margin: 0; }
+
+/* ---------- Tableaux ---------- */
+
+.table-wrap {
+    overflow-x: auto;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+th, td { padding: 14px 14px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+
+th { color: var(--muted); font-weight: 600; font-size: 13px; background: #fafbfd; white-space: nowrap; }
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: #fafbff; }
+
+td strong { font-weight: 600; }
+td.nowrap { white-space: nowrap; }
+td.email { overflow-wrap: anywhere; min-width: 150px; max-width: 230px; font-size: 13.5px; }
+td.actions { white-space: nowrap; text-align: right; width: 1%; }
+
+td select { margin: 0 6px 0 0; padding: 8px 10px; font-size: 13px; width: auto; }
+
+.tag {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: var(--blue-soft);
+    color: var(--blue-deep);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.status {
+    display: inline-block;
+    padding: 3px 11px;
+    border-radius: 20px;
+    background: var(--saffron-soft);
+    color: var(--saffron-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.no-email { color: #9da1bb; font-style: italic; }
+
+/* ---------- Résultats en liste ---------- */
+
+.result {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+}
+
+.result h4 { margin: 0 0 6px; font-family: var(--serif); font-size: 19px; font-weight: 500; }
+.result p { color: var(--muted); font-size: 14px; margin: 6px 0; }
+
+.small { font-size: 13px; color: var(--muted); }
+
+/* ---------- Messages ---------- */
+
+.message {
+    padding: 13px 16px;
+    margin: 14px 0;
+    border-radius: 10px;
+    display: none;
+    font-size: 14px;
+    white-space: pre-wrap;
+    border-left: 4px solid;
+}
+
+.message.ok { display: block; background: var(--green-soft); color: var(--green); border-color: var(--green); }
+.message.error { display: block; background: var(--red-soft); color: var(--red); border-color: var(--red); }
+
+.empty { color: var(--muted); text-align: center; padding: 34px 20px; }
+
+/* ---------- Assistant IA ---------- */
+
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+
+.suggestions button {
+    border: 1px solid var(--line);
+    background: var(--white);
+    border-radius: 999px;
+    padding: 8px 15px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink);
+    transition: border-color .15s, background .15s;
+}
+
+.suggestions button:hover { border-color: var(--blue); background: var(--blue-soft); }
+
+.chat-box {
+    height: 440px;
+    overflow-y: auto;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+}
+
+.chat-message {
+    padding: 13px 17px;
+    border-radius: 16px;
+    margin: 10px 0;
+    max-width: 82%;
+    white-space: pre-wrap;
+    line-height: 1.6;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.ai-message { background: var(--paper); border-bottom-left-radius: 4px; }
+.user-message { background: var(--blue); color: #fff; margin-left: auto; border-bottom-right-radius: 4px; }
+
+.chat-form { display: flex; gap: 12px; align-items: stretch; }
+.chat-form textarea { min-height: 58px; height: 58px; margin: 0; }
+.chat-form .btn { margin: 0; padding: 0 26px; }
+
+/* ---------- Carte ---------- */
+
+#companyMap {
+    height: 560px;
+    position: relative;
+    z-index: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--blue-soft);
+}
+
+.leaflet-popup-content { font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.leaflet-popup-content strong { font-family: var(--serif); font-size: 17px; font-weight: 500; }
+
+/* ---------- Graphiques ---------- */
+
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+
+.chart-card {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 22px 22px;
+    min-width: 0;
+}
+
+.chart-card.wide { grid-column: 1 / -1; }
+
+.chart-card h4 { margin: 0 0 14px; font-family: var(--serif); font-size: 19px; font-weight: 500; }
+
+.chart-box { position: relative; height: 260px; }
+
+.chart-empty { display: none; color: var(--muted); text-align: center; padding: 60px 10px; margin: 0; }
+
+.insight {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    background: var(--blue-soft);
+    border-radius: 10px;
+    color: var(--blue-deep);
+    font-size: 14px;
+}
+
+.insight:empty { display: none; }
+
+.heat-table th:not(:first-child) { text-align: center; white-space: normal; }
+td.heat { text-align: center; font-weight: 600; min-width: 70px; }
+td.heat.zero { color: #b6b9cf; font-weight: 400; }
+
+@media (max-width: 1000px) {
+    .chart-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ---------- Création du CV ---------- */
+.cv-builder {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+}
+.cv-builder .hint { margin-top: 0; }
+.cv-builder textarea { min-height: 95px; }
+.cv-downloads { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.cv-downloads a { display: inline-block; text-decoration: none; }
+.cv-subtitle { color: var(--muted); font-size: 13px; margin: -10px 0 18px; }
+
+/* ---------- Adaptation ---------- */
+
+@media (max-width: 1240px) {
+    .col-phone { display: none; }
+}
+
+@media (max-width: 1000px) {
+    .main { padding: 40px 32px 70px; }
+    .topbar h1 { font-size: 38px; }
+    .ledger { grid-template-columns: repeat(2, 1fr); }
+    .ledger > div:nth-child(3) { border-left: 0; padding-left: 0; }
+    .ledger > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .grid-two { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+    .sidebar { width: 68px; padding: 24px 8px; }
+    .sidebar::after { display: none; }
+    .logo, .nav-title, .nav-btn span, .sidebar-img, #userEmail { display: none; }
+    .nav-btn { justify-content: center; padding: 13px 0; }
+    .nav-btn.active::before { left: -8px; }
+    .user-box .btn { padding: 8px 0; font-size: 11px; }
+    .main { margin-left: 68px; width: calc(100% - 68px); padding: 28px 18px 60px; }
+    .topbar h1 { font-size: 31px; }
+    .stat-number { font-size: 48px; }
+    .ledger > div { padding: 18px 16px 20px; }
+    .chat-message { max-width: 94%; }
+    th, td { padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page.active { animation: none; }
+    html { scroll-behavior: auto; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ÉCRAN DE CONNEXION / CRÉATION DE COMPTE -->
+<div class="auth" id="authScreen">
+    <div class="auth-card">
+        <img src="/static/istockphoto-1198251225-612x612.jpg" alt="AuraMind" onerror="this.style.display='none'">
+        <h2 id="authTitle">Connexion</h2>
+        <p class="small" style="margin:0 0 18px" id="authIntro">Utilisez votre propre email pour accéder à votre espace.</p>
+
+        <!-- Champs affichés uniquement à la création du compte -->
+        <div id="registerIdentity" style="display:none">
+            <label for="authName">Nom complet *</label>
+            <input id="authName" placeholder="Votre nom et prénom" autocomplete="name">
+        </div>
+
+        <label for="authEmail">Email *</label>
+        <input id="authEmail" type="email" placeholder="vous@gmail.com" autocomplete="email">
+
+        <label for="authPassword">Mot de passe *</label>
+        <input id="authPassword" type="password" placeholder="6 caractères minimum" autocomplete="current-password">
+
+        <div id="registerFields" style="display:none">
+            <label for="authConfirm">Confirmer le mot de passe *</label>
+            <input id="authConfirm" type="password" placeholder="Retapez le mot de passe" autocomplete="new-password">
+
+            <div class="auth-section">Votre parcours</div>
+
+            <label for="authPhone">Téléphone</label>
+            <input id="authPhone" placeholder="+212..." autocomplete="tel">
+
+            <label for="authCity">Ville</label>
+            <input id="authCity" placeholder="Marrakech">
+
+            <label for="authFormation">Formation (diplôme, école, niveau)</label>
+            <input id="authFormation" placeholder="Ex : Licence IA et Data Science, ENSA">
+
+            <label for="authTarget">Objectif professionnel</label>
+            <input id="authTarget" placeholder="Stage en Data Science">
+
+            <label for="authSkills">Compétences (séparées par des virgules)</label>
+            <input id="authSkills" placeholder="Python, SQL, Machine Learning">
+        </div>
+
+        <button class="btn" id="authSubmit" onclick="submitAuth()">Se connecter</button>
+        <button class="auth-switch" id="authToggle" onclick="toggleAuth()">Pas de compte ? Créer un compte</button>
+        <div id="authMessage" class="message"></div>
+    </div>
+</div>
+
+<div class="layout">
+
+<aside class="sidebar" aria-label="Navigation principale">
+
+    <div class="logo">AuraMind<i></i><small>AI</small></div>
+
+    <img class="sidebar-img" src="/static/istockphoto-1198251225-612x612.jpg" alt="" onerror="this.style.display='none'">
+
+    <div class="nav-title">Espace de travail</div>
+
+    <button class="nav-btn active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Tableau de bord</span>
+    </button>
+    <button class="nav-btn" data-page="companies">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M8 8h2M8 12h2M8 16h2M2 21h20"/></svg>
+        <span>Entreprises</span>
+    </button>
+    <button class="nav-btn" data-page="map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <span>Carte</span>
+    </button>
+    <button class="nav-btn" data-page="applications">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/></svg>
+        <span>Candidatures</span>
+    </button>
+    <button class="nav-btn" data-page="favorites">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+        <span>Favoris</span>
+    </button>
+
+    <div class="nav-title">Outils</div>
+
+    <button class="nav-btn" data-page="cv">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+        <span>Mon CV</span>
+    </button>
+    <button class="nav-btn" data-page="email">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+        <span>Envoyer un email</span>
+    </button>
+    <button class="nav-btn" data-page="chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+        <span>Assistant IA</span>
+    </button>
+
+    <div class="nav-title">Compte</div>
+
+    <button class="nav-btn" data-page="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+        <span>Mon profil</span>
+    </button>
+
+    <div class="user-box">
+        <div id="userEmail"></div>
+        <button class="btn btn-secondary" onclick="logout()">Déconnexion</button>
+    </div>
+
+</aside>
+
+<main class="main">
+<div class="content">
+
+<header class="topbar">
+    <div>
+        <h1 id="pageTitle">Bonjour</h1>
+        <p id="pageSubtitle">Où en est votre recherche de stage.</p>
+    </div>
+    <div class="avatar" id="avatar" aria-hidden="true">A</div>
+</header>
+
+<div id="globalError" class="message"></div>
+
+<!-- TABLEAU DE BORD -->
+<section class="page active" id="dashboard">
+
+    <div class="ledger">
+        <div><div class="stat-label">Entreprises</div><div class="stat-number" id="statCompanies">0</div></div>
+        <div><div class="stat-label">Candidatures</div><div class="stat-number" id="statApplications">0</div></div>
+        <div><div class="stat-label">Entretiens</div><div class="stat-number" id="statInterviews">0</div></div>
+        <div><div class="stat-label">Favoris</div><div class="stat-number" id="statFavorites">0</div></div>
+    </div>
+
+    <div class="panel">
+        <h3>Analyse univariée</h3>
+        <p class="hint">Répartition de chaque variable prise séparément.</p>
+
+        <div class="chart-grid">
+            <div class="chart-card">
+                <h4>Entreprises par ville</h4>
+                <div class="chart-box"><canvas id="chCities"></canvas></div>
+                <p class="chart-empty">Pas assez de données.</p>
+            </div>
+            <div class="chart-card">
+                <h4>Entreprises par secteur</h4>
+                <div class="chart-box"><canvas id="chSectors"></canvas></div>
+                <p class="chart-empty">Pas assez de données.</p>
+            </div>
+            <div class="chart-card">
+                <h4>Candidatures par statut</h4>
+                <div class="chart-box"><canvas id="chStatus"></canvas></div>
+                <p class="chart-empty">Aucune candidature pour le moment.</p>
+            </div>
+            <div class="chart-card">
+                <h4>Entreprises avec ou sans email</h4>
+                <div class="chart-box"><canvas id="chEmail"></canvas></div>
+                <p class="chart-empty">Pas assez de données.</p>
+            </div>
+            <div class="chart-card wide">
+                <h4>Candidatures enregistrées par jour</h4>
+                <div class="chart-box"><canvas id="chTimeline"></canvas></div>
+                <p class="chart-empty">Aucune candidature pour le moment.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Analyse bivariée</h3>
+        <p class="hint">Relation entre deux variables. L'indice de Cramér (V) va de 0 (aucun lien) à 1 (lien très fort). Avec peu de données, il faut l'interpréter avec prudence.</p>
+
+        <div class="chart-grid">
+            <div class="chart-card wide">
+                <h4>Ville × secteur (nombre d'entreprises)</h4>
+                <div id="heatmap" class="table-wrap"></div>
+                <p class="insight" id="heatInsight"></p>
+            </div>
+            <div class="chart-card">
+                <h4>Part d'entreprises avec email, par ville (%)</h4>
+                <div class="chart-box"><canvas id="chEmailCity"></canvas></div>
+                <p class="chart-empty">Pas assez de données.</p>
+            </div>
+            <div class="chart-card">
+                <h4>Statut des candidatures selon le secteur</h4>
+                <div class="chart-box"><canvas id="chStatusSector"></canvas></div>
+                <p class="chart-empty">Aucune candidature pour le moment.</p>
+                <p class="insight" id="statusInsight"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Dernières candidatures</h3>
+        <div id="recentApplications" class="empty">Aucune candidature pour le moment.</div>
+    </div>
+
+</section>
+
+<!-- ENTREPRISES -->
+<section class="page" id="companies">
+
+    <div class="panel">
+        <h3>Liste des entreprises <span class="small" id="companiesCount"></span></h3>
+
+        <div class="toolbar">
+            <input id="companySearch" placeholder="Rechercher par nom, ville ou secteur" oninput="renderCompanies()">
+            <button class="btn btn-secondary" onclick="reloadExcel()">Recharger le fichier Excel</button>
+        </div>
+
+        <div id="reloadMessage" class="message"></div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Entreprise</th>
+                        <th>Ville</th>
+                        <th>Secteur</th>
+                        <th>Email</th>
+                        <th class="col-phone">Téléphone</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="companiesTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Importer un autre fichier</h3>
+        <p class="hint">Excel ou CSV. Les entreprises déjà présentes ne sont pas ajoutées deux fois.</p>
+        <input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
+        <button class="btn btn-secondary" onclick="importCompanies()">Importer le fichier</button>
+        <div id="importMessage" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Ajouter une entreprise</h3>
+        <div class="grid-two">
+            <div><label for="companyName">Nom de l'entreprise</label><input id="companyName" placeholder="Nom"></div>
+            <div><label for="companyCity">Ville</label><input id="companyCity" placeholder="Marrakech"></div>
+            <div><label for="companyEmail">Email</label><input id="companyEmail" placeholder="recrutement@entreprise.com"></div>
+            <div><label for="companyPhone">Téléphone</label><input id="companyPhone" placeholder="+212..."></div>
+            <div><label for="companyWebsite">Site web</label><input id="companyWebsite" placeholder="https://..."></div>
+            <div><label for="companySector">Secteur</label><input id="companySector" placeholder="Informatique"></div>
+        </div>
+        <label for="companyAddress">Adresse</label>
+        <input id="companyAddress" placeholder="Adresse de l'entreprise">
+        <button class="btn" onclick="addCompany()">Ajouter l'entreprise</button>
+        <div id="companyMessage" class="message"></div>
+    </div>
+
+</section>
+
+<!-- CARTE -->
+<section class="page" id="map">
+
+    <div class="panel">
+        <h3>Carte des entreprises <span class="small" id="mapCount"></span></h3>
+        <p class="hint" id="mapInfo">Cliquez sur un marqueur pour voir l'entreprise.</p>
+        <div id="companyMap"></div>
+    </div>
+
+</section>
+
+<!-- CANDIDATURES -->
+<section class="page" id="applications">
+
+    <div class="panel">
+        <h3>Nouvelle candidature</h3>
+        <div class="grid-two">
+            <div><label for="appCompany">Entreprise</label><input id="appCompany" placeholder="Nom de l'entreprise"></div>
+            <div><label for="appPosition">Poste</label><input id="appPosition" placeholder="Stage Data Science"></div>
+            <div><label for="appEmail">Email</label><input id="appEmail" placeholder="Email de recrutement"></div>
+            <div>
+                <label for="appStatus">Statut</label>
+                <select id="appStatus">
+                    <option>À préparer</option>
+                    <option>Envoyée</option>
+                    <option>Relance</option>
+                    <option>Entretien</option>
+                    <option>Acceptée</option>
+                    <option>Refusée</option>
+                </select>
+            </div>
+        </div>
+        <button class="btn" onclick="addApplication()">Enregistrer la candidature</button>
+        <div id="appMessage" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Historique</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Entreprise</th><th>Poste</th><th>Email</th><th>Statut</th><th>Date</th><th></th></tr>
+                </thead>
+                <tbody id="applicationsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+<!-- FAVORIS -->
+<section class="page" id="favorites">
+
+    <div class="panel">
+        <h3>Ajouter un favori</h3>
+        <div class="grid-two">
+            <div><label for="favTitle">Intitulé</label><input id="favTitle" placeholder="Stage Data Analyst"></div>
+            <div><label for="favCompany">Entreprise</label><input id="favCompany" placeholder="Entreprise"></div>
+            <div><label for="favLocation">Localisation</label><input id="favLocation" placeholder="Marrakech"></div>
+            <div><label for="favUrl">Lien</label><input id="favUrl" placeholder="https://..."></div>
+        </div>
+        <button class="btn" onclick="addFavorite()">Ajouter aux favoris</button>
+        <div id="favMessage" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Offres enregistrées</h3>
+        <div id="favoritesList"></div>
+    </div>
+
+</section>
+
+<!-- CV -->
+<section class="page" id="cv">
+
+    <div class="panel cv-builder">
+        <h3>Créer mon CV avec AuraMind AI</h3>
+        <p class="hint">Créez un CV professionnel en français à partir de votre profil. Les rubriques laissées vides ne seront pas inventées ni ajoutées.</p>
+
+        <div class="grid-two">
+            <div>
+                <label for="cvGenName">Nom complet *</label>
+                <input id="cvGenName" placeholder="Votre nom et prénom">
+            </div>
+            <div>
+                <label for="cvGenEmail">Email</label>
+                <input id="cvGenEmail" type="email" placeholder="vous@email.com">
+            </div>
+            <div>
+                <label for="cvGenPhone">Téléphone</label>
+                <input id="cvGenPhone" placeholder="+212...">
+            </div>
+            <div>
+                <label for="cvGenCity">Ville</label>
+                <input id="cvGenCity" placeholder="Marrakech">
+            </div>
+        </div>
+
+        <label for="cvGenTarget">Titre professionnel / objectif</label>
+        <input id="cvGenTarget" placeholder="Étudiante en Intelligence Artificielle & Data Science">
+
+        <label for="cvGenSummary">Profil professionnel</label>
+        <textarea id="cvGenSummary" placeholder="Présentez-vous en 3 ou 4 phrases : votre parcours, vos points forts et votre objectif."></textarea>
+
+        <label for="cvGenFormation">Formation</label>
+        <textarea id="cvGenFormation" placeholder="Établissement, diplôme ou formation, dates, matières principales..."></textarea>
+
+        <label for="cvGenExperience">Expériences professionnelles</label>
+        <textarea id="cvGenExperience" placeholder="Poste, entreprise, dates et missions. Si vous n'avez pas encore d'expérience, laissez vide."></textarea>
+
+        <label for="cvGenProjects">Projets réalisés</label>
+        <textarea id="cvGenProjects" placeholder="Nom du projet, objectif, technologies utilisées et votre contribution."></textarea>
+
+        <label for="cvGenSkills">Compétences</label>
+        <textarea id="cvGenSkills" placeholder="Python, SQL, Machine Learning, Data Analysis..."></textarea>
+
+        <div class="grid-two">
+            <div>
+                <label for="cvGenLanguages">Langues</label>
+                <textarea id="cvGenLanguages" placeholder="Français : bon niveau&#10;Anglais : intermédiaire"></textarea>
+            </div>
+            <div>
+                <label for="cvGenCertifications">Certifications</label>
+                <textarea id="cvGenCertifications" placeholder="Nom de la certification, organisme, année..."></textarea>
+            </div>
+        </div>
+
+        <button class="btn" id="generateCVButton" onclick="generateCV()">Créer mon CV PDF + Word</button>
+        <div id="cvGenerateMessage" class="message"></div>
+        <div id="cvDownloads" class="cv-downloads"></div>
+    </div>
+
+    <div class="panel">
+        <h3>J'ai déjà un CV</h3>
+        <p class="hint">Vous pouvez toujours téléverser votre CV existant ici.</p>
+        <input type="file" id="cvFile" accept=".pdf,.docx,.doc,.txt">
+        <button class="btn" onclick="uploadCV()">Téléverser mon CV</button>
+        <div id="cvMessage" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Analyse du CV</h3>
+        <p class="hint">Compare les compétences de votre profil avec le contenu de votre CV.</p>
+        <button class="btn btn-secondary" onclick="analyzeCV()">Analyser mon CV</button>
+        <div id="cvAnalysis"></div>
+    </div>
+
+</section>
+
+<!-- EMAIL -->
+<section class="page" id="email">
+
+    <div class="panel">
+        <h3>Nouveau message</h3>
+
+        <label for="emailCompany">Entreprise</label>
+        <select id="emailCompany" onchange="selectCompanyEmail()">
+            <option value="">Choisir une entreprise</option>
+        </select>
+
+        <label for="emailTo">Email du destinataire</label>
+        <input id="emailTo" type="email" placeholder="recrutement@entreprise.com">
+
+        <label for="emailSubject">Objet</label>
+        <input id="emailSubject" value="Candidature spontanée - Demande de stage">
+
+        <label for="emailMessage">Message</label>
+        <textarea id="emailMessage" placeholder="Cliquez sur « Générer le message » ou écrivez le vôtre."></textarea>
+
+        <label style="font-weight:500; display:flex; align-items:center; gap:10px;">
+            <input type="checkbox" id="emailAttachCV" checked style="width:auto; margin:0;">
+            Joindre mon CV
+        </label>
+        <p class="small" style="margin:6px 0 18px;">Téléversez d'abord votre CV dans « Mon CV ».</p>
+
+        <button class="btn btn-secondary" onclick="generateLetter()">Générer le message</button>
+        <button class="btn" onclick="sendEmail()">Envoyer l'email</button>
+
+        <div id="emailStatus" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Emails envoyés</h3>
+        <button class="btn btn-secondary" onclick="loadEmailLogs()">Actualiser</button>
+        <div id="emailLogs"></div>
+    </div>
+
+</section>
+
+<!-- ASSISTANT IA -->
+<section class="page" id="chat">
+
+    <div class="panel">
+        <div class="suggestions">
+            <button onclick="askSuggestion('Comment me préparer à un entretien de stage en IA ?')">Préparer un entretien</button>
+            <button onclick="askSuggestion('Améliore mon message de candidature spontanée.')">Améliorer mon message</button>
+            <button onclick="askSuggestion('Quelles compétences dois-je ajouter à mon CV pour un stage en Data Science ?')">Compétences pour mon CV</button>
+            <button onclick="askSuggestion('Comment relancer une entreprise sans réponse ?')">Relancer une entreprise</button>
+        </div>
+
+        <div class="chat-box" id="chatBox">
+            <div class="chat-message ai-message">Bonjour ! Posez-moi votre question, en français, en arabe ou en darija.</div>
+        </div>
+
+        <div class="chat-form">
+            <textarea id="chatInput" placeholder="Écrivez votre question. Entrée pour envoyer, Maj+Entrée pour un retour à la ligne."></textarea>
+            <button class="btn" id="chatSend" onclick="sendChat()">Envoyer</button>
+        </div>
+
+        <button class="btn btn-secondary" onclick="clearChat()" style="margin-top:14px">Nouvelle conversation</button>
+    </div>
+
+</section>
+
+<!-- PROFIL -->
+<section class="page" id="profile">
+
+    <div class="panel">
+        <h3>Mon profil professionnel</h3>
+        <div class="grid-two">
+            <div><label for="profileName">Nom complet</label><input id="profileName" placeholder="Votre nom"></div>
+            <div><label for="profileCity">Ville</label><input id="profileCity" placeholder="Marrakech"></div>
+            <div><label for="profileFormation">Formation</label><input id="profileFormation" placeholder="Licence, école, niveau"></div>
+            <div><label for="profileTelephone">Téléphone</label><input id="profileTelephone" placeholder="+212..."></div>
+        </div>
+        <label for="profileTarget">Objectif professionnel</label>
+        <input id="profileTarget" placeholder="Intelligence Artificielle & Data Science">
+        <label for="profileSkills">Compétences (séparées par des virgules)</label>
+        <textarea id="profileSkills" placeholder="Python, SQL, Machine Learning..."></textarea>
+        <button class="btn" onclick="saveProfile()">Enregistrer mon profil</button>
+        <div id="profileMessage" class="message"></div>
+    </div>
+
+    <div class="panel">
+        <h3>Envoi d'emails depuis mon Gmail</h3>
+        <p class="hint">Les emails partent de l'adresse avec laquelle vous vous êtes connecté. Créez un « mot de passe d'application » dans votre compte Google (validation en 2 étapes requise).</p>
+        <label for="gmailPwd">Mot de passe d'application Gmail</label>
+        <input id="gmailPwd" type="password" placeholder="16 caractères" autocomplete="off">
+        <button class="btn" onclick="saveGmail()">Enregistrer</button>
+        <div id="gmailMessage" class="message"></div>
+    </div>
+
+</section>
+
+</div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let companiesCache = [];
+let userName = "";
+
+/* ---------- API ---------- */
+
+async function api(url, options = {}) {
+    const response = await fetch(url, options);
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 401 && !url.startsWith("/api/auth")) {
+        showAuth();
+        throw new Error("Connexion requise.");
+    }
+
+    if (!response.ok) {
+        throw new Error(data.error || data.message || "Une erreur est survenue.");
+    }
+    return data;
+}
+
+function showMessage(id, message, type = "ok") {
+    const el = $(id);
+    el.textContent = message;
+    el.className = "message " + type;
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[c]);
+}
+
+function safeURL(value) {
+    try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch { return ""; }
+}
+
+/* ---------- Connexion / création de compte ---------- */
+
+let authMode = "login";
+
+function showAuth() { $("authScreen").classList.add("show"); }
+function hideAuth() { $("authScreen").classList.remove("show"); }
+
+function toggleAuth() {
+    authMode = authMode === "login" ? "register" : "login";
+    const reg = authMode === "register";
+
+    $("registerIdentity").style.display = reg ? "block" : "none";
+    $("registerFields").style.display = reg ? "block" : "none";
+
+    $("authTitle").textContent = reg ? "Créer un compte" : "Connexion";
+    $("authIntro").textContent = reg
+        ? "Renseignez vos informations : elles remplissent automatiquement votre profil. Les champs marqués * sont obligatoires."
+        : "Utilisez votre propre email pour accéder à votre espace.";
+    $("authSubmit").textContent = reg ? "Créer mon compte" : "Se connecter";
+    $("authToggle").textContent = reg
+        ? "Déjà un compte ? Se connecter"
+        : "Pas de compte ? Créer un compte";
+    $("authPassword").autocomplete = reg ? "new-password" : "current-password";
+    $("authMessage").className = "message";
+    $("authScreen").scrollTop = 0;
+}
+
+async function submitAuth() {
+    try {
+        const body = {
+            email: $("authEmail").value.trim(),
+            password: $("authPassword").value
+        };
+
+        if (authMode === "register") {
+            Object.assign(body, {
+                confirm: $("authConfirm").value,
+                name: $("authName").value.trim(),
+                phone: $("authPhone").value.trim(),
+                city: $("authCity").value.trim(),
+                formation: $("authFormation").value.trim(),
+                target: $("authTarget").value.trim(),
+                skills: $("authSkills").value.trim()
+            });
+        }
+
+        await api("/api/auth/" + authMode, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        $("authPassword").value = "";
+        $("authConfirm").value = "";
+        $("authMessage").className = "message";
+        await startApp();
+    } catch (error) {
+        showMessage("authMessage", error.message, "error");
+    }
+}
+
+async function logout() {
+    try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {}
+    location.reload();
+}
+
+async function saveGmail() {
+    try {
+        await api("/api/auth/gmail", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: $("gmailPwd").value })
+        });
+        $("gmailPwd").value = "";
+        showMessage("gmailMessage", "Mot de passe Gmail enregistré.");
+    } catch (error) {
+        showMessage("gmailMessage", error.message, "error");
+    }
+}
+
+/* ---------- Navigation ---------- */
+
+const titles = {
+    dashboard: "Tableau de bord", companies: "Entreprises", map: "Carte", applications: "Candidatures",
+    favorites: "Favoris", cv: "Mon CV", email: "Envoyer un email",
+    chat: "Assistant IA", profile: "Mon profil"
+};
+
+const subtitles = {
+    dashboard: "Où en est votre recherche de stage.",
+    companies: "Votre liste vient du fichier Excel placé à côté de app.py.",
+    map: "Où se trouvent les entreprises de votre liste.",
+    applications: "Suivez chaque candidature, de la préparation à la réponse.",
+    favorites: "Les offres que vous gardez de côté.",
+    cv: "Téléversez votre CV et vérifiez que vos compétences y figurent.",
+    email: "Le message part de votre Gmail, CV en pièce jointe.",
+    chat: "Posez vos questions : candidature, entretien, CV, études, code.",
+    profile: "Ces informations personnalisent vos messages."
+};
+
+let currentPage = "dashboard";
+
+function setHeader(page) {
+    currentPage = page;
+    $("pageTitle").textContent = page === "dashboard"
+        ? (userName ? `Bonjour, ${userName.split(" ")[0]}` : "Bonjour")
+        : titles[page];
+    $("pageSubtitle").textContent = subtitles[page];
+}
+
+document.querySelectorAll(".nav-btn").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        button.classList.add("active");
+        $(button.dataset.page).classList.add("active");
+        setHeader(button.dataset.page);
+        loadPage(button.dataset.page);
+        window.scrollTo({ top: 0 });
+    });
+});
+
+function loadPage(page) {
+    const actions = {
+        dashboard: loadDashboard,
+        companies: loadCompanies,
+        map: loadMap,
+        applications: loadApplications,
+        favorites: loadFavorites,
+        email: loadEmailCompanies,
+        profile: loadProfile
+    };
+
+    $("globalError").className = "message";
+
+    if (actions[page]) {
+        actions[page]().catch(error => {
+            console.error(error);
+            showMessage("globalError", "Erreur de chargement : " + error.message, "error");
+        });
+    }
+}
+
+/* ---------- Tableau de bord ---------- */
+
+async function loadDashboard() {
+    const data = await api("/api/dashboard");
+
+    $("statCompanies").textContent = data.companies ?? 0;
+    $("statApplications").textContent = data.applications ?? 0;
+    $("statInterviews").textContent = data.interviews ?? 0;
+    $("statFavorites").textContent = data.favorites ?? 0;
+
+    const recent = data.recent || [];
+    $("recentApplications").className = "";
+    $("recentApplications").innerHTML = recent.length
+        ? recent.map(item => `
+            <div class="result">
+                <strong>${escapeHTML(item.company)}</strong>
+                <p>${escapeHTML(item.position)}</p>
+                <span class="status">${escapeHTML(item.status)}</span>
+            </div>`).join("")
+        : '<div class="empty">Aucune candidature pour le moment.</div>';
+
+    loadAnalytics().catch(error => {
+        console.error(error);
+        showMessage("globalError", "Erreur graphiques : " + error.message, "error");
+    });
+}
+
+/* ---------- Analyse et graphiques ---------- */
+
+const charts = {};
+
+const PALETTE = ["#2a3bdc", "#f4b93a", "#0b6b4b", "#b02c3c", "#7b5cf0", "#17a2b8", "#e07a1f", "#9da1bb"];
+
+const STATUS_COLORS = {
+    "À préparer": "#9da1bb", "Envoyée": "#2a3bdc", "Relance": "#f4b93a",
+    "Entretien": "#7b5cf0", "Acceptée": "#0b6b4b", "Refusée": "#b02c3c"
+};
+
+function drawChart(id, config, hasData) {
+    const canvas = $(id);
+    const box = canvas.closest(".chart-box");
+    const empty = canvas.closest(".chart-card").querySelector(".chart-empty");
+
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+
+    box.style.display = hasData ? "" : "none";
+    if (empty) empty.style.display = hasData ? "none" : "block";
+    if (!hasData) return;
+
+    charts[id] = new Chart(canvas, config);
+}
+
+function renderHeatmap(h) {
+    if (!h.rows.length || !h.cols.length || !h.n) {
+        $("heatmap").innerHTML = '<div class="empty">Pas assez de données.</div>';
+        $("heatInsight").textContent = "";
+        return;
+    }
+
+    const max = Math.max(...h.matrix.flat(), 1);
+
+    const head = `<tr><th>Ville / Secteur</th>${h.cols.map(c => `<th>${escapeHTML(c)}</th>`).join("")}<th>Total</th></tr>`;
+
+    const body = h.rows.map((city, i) => {
+        const cells = h.matrix[i].map(v => {
+            const ratio = v / max;
+            const style = v ? `background:rgba(42,59,220,${(0.08 + ratio * 0.8).toFixed(2)});color:${ratio > 0.5 ? "#fff" : "inherit"}` : "";
+            return `<td class="heat${v ? "" : " zero"}" style="${style}">${v}</td>`;
+        }).join("");
+        const total = h.matrix[i].reduce((a, b) => a + b, 0);
+        return `<tr><td><strong>${escapeHTML(city)}</strong></td>${cells}<td class="heat">${total}</td></tr>`;
+    }).join("");
+
+    $("heatmap").innerHTML = `<table class="heat-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+
+    $("heatInsight").textContent = h.v === null
+        ? "Pas assez de variété pour mesurer la liaison entre la ville et le secteur."
+        : `Indice de Cramér V = ${h.v} : liaison ${h.strength} entre la ville et le secteur (${h.n} entreprises, χ² = ${h.chi2}).`;
+}
+
+async function loadAnalytics() {
+    if (!window.Chart) {
+        showMessage("globalError",
+            "La bibliothèque de graphiques n'a pas pu se charger. Vérifiez votre connexion Internet.", "error");
+        return;
+    }
+
+    const d = await api("/api/analytics");
+
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = "#6a6f90";
+
+    const base = { responsive: true, maintainAspectRatio: false };
+    const noLegend = { legend: { display: false } };
+    const intTicks = { beginAtZero: true, ticks: { precision: 0 } };
+
+    // Univariée
+    drawChart("chCities", {
+        type: "bar",
+        data: { labels: d.cities.labels, datasets: [{ data: d.cities.values, backgroundColor: "#2a3bdc", borderRadius: 6 }] },
+        options: { ...base, indexAxis: "y", plugins: noLegend, scales: { x: intTicks } }
+    }, d.cities.values.length > 0);
+
+    drawChart("chSectors", {
+        type: "doughnut",
+        data: { labels: d.sectors.labels, datasets: [{ data: d.sectors.values, backgroundColor: PALETTE }] },
+        options: { ...base, plugins: { legend: { position: "right", labels: { boxWidth: 12 } } } }
+    }, d.sectors.values.length > 0);
+
+    drawChart("chStatus", {
+        type: "bar",
+        data: {
+            labels: d.status.labels,
+            datasets: [{ data: d.status.values, backgroundColor: d.status.labels.map(s => STATUS_COLORS[s]), borderRadius: 6 }]
+        },
+        options: { ...base, plugins: noLegend, scales: { y: intTicks } }
+    }, d.status.values.some(v => v > 0));
+
+    drawChart("chEmail", {
+        type: "doughnut",
+        data: {
+            labels: ["Avec email", "Sans email"],
+            datasets: [{ data: [d.email.with, d.email.without], backgroundColor: ["#0b6b4b", "#e3e5ef"] }]
+        },
+        options: { ...base, plugins: { legend: { position: "bottom" } } }
+    }, d.total_companies > 0);
+
+    drawChart("chTimeline", {
+        type: "line",
+        data: {
+            labels: d.timeline.labels,
+            datasets: [{ data: d.timeline.values, borderColor: "#2a3bdc", backgroundColor: "rgba(42,59,220,.12)", fill: true, tension: .3, pointRadius: 4 }]
+        },
+        options: { ...base, plugins: noLegend, scales: { y: intTicks } }
+    }, d.timeline.values.length > 0);
+
+    // Bivariée
+    renderHeatmap(d.city_sector);
+
+    drawChart("chEmailCity", {
+        type: "bar",
+        data: {
+            labels: d.email_by_city.labels,
+            datasets: [{ data: d.email_by_city.rates, backgroundColor: "#f4b93a", borderRadius: 6 }]
+        },
+        options: {
+            ...base,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.parsed.y} % (${d.email_by_city.counts[ctx.dataIndex]} entreprises)`
+                    }
+                }
+            },
+            scales: { y: { beginAtZero: true, max: 100 } }
+        }
+    }, d.email_by_city.labels.length > 0);
+
+    const sb = d.status_by_sector;
+    drawChart("chStatusSector", {
+        type: "bar",
+        data: {
+            labels: sb.labels,
+            datasets: sb.datasets.map(ds => ({
+                label: ds.label, data: ds.data, backgroundColor: STATUS_COLORS[ds.label]
+            }))
+        },
+        options: {
+            ...base,
+            indexAxis: "y",
+            plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
+            scales: { x: { stacked: true, ...intTicks }, y: { stacked: true } }
+        }
+    }, sb.n > 0);
+
+    $("statusInsight").textContent = sb.n === 0 ? "" : (sb.v === null
+        ? "Pas assez de variété pour mesurer la liaison entre le secteur et le statut."
+        : `Indice de Cramér V = ${sb.v} : liaison ${sb.strength} entre le secteur et le statut (${sb.n} candidatures, χ² = ${sb.chi2}).`);
+}
+
+/* ---------- Entreprises ---------- */
+
+async function loadCompanies() {
+    companiesCache = (await api("/api/companies")).sort((a, b) => a.id - b.id);
+    renderCompanies();
+}
+
+function renderCompanies() {
+    const q = ($("companySearch").value || "").trim().toLowerCase();
+
+    const list = companiesCache.filter(c =>
+        !q || [c.name, c.city, c.sector].some(v => (v || "").toLowerCase().includes(q))
+    );
+
+    $("companiesCount").textContent =
+        `(${list.length}${q ? " sur " + companiesCache.length : ""})`;
+
+    $("companiesTable").innerHTML = list.length
+        ? list.map(c => `
+            <tr>
+                <td><strong>${escapeHTML(c.name)}</strong></td>
+                <td>${escapeHTML(c.city)}</td>
+                <td>${c.sector ? `<span class="tag">${escapeHTML(c.sector)}</span>` : ""}</td>
+                <td class="email">${c.email ? escapeHTML(c.email) : '<span class="no-email">pas d\'email</span>'}</td>
+                <td class="nowrap col-phone">${escapeHTML(c.phone)}</td>
+                <td class="actions">
+                    <button class="btn btn-secondary" onclick="writeTo(${Number(c.id)})">Écrire</button>
+                    <button class="btn btn-danger btn-icon" title="Supprimer" aria-label="Supprimer ${escapeHTML(c.name)}" onclick="deleteCompany(${Number(c.id)})">✕</button>
+                </td>
+            </tr>`).join("")
+        : `<tr><td colspan="6" class="empty">
+            ${companiesCache.length
+                ? "Aucun résultat pour cette recherche."
+                : "Aucune entreprise. Placez votre fichier Excel à côté de app.py puis cliquez sur « Recharger le fichier Excel »."}
+           </td></tr>`;
+}
+
+async function reloadExcel() {
+    try {
+        const r = await api("/api/excel/reload", { method: "POST" });
+        showMessage("reloadMessage",
+            `${r.file} : ${r.imported} ajoutées, ${r.skipped} déjà présentes.`);
+        await loadCompanies();
+    } catch (error) {
+        showMessage("reloadMessage", error.message, "error");
+    }
+}
+
+function writeTo(id) {
+    document.querySelector('[data-page="email"]').click();
+    setTimeout(() => {
+        $("emailCompany").value = String(id);
+        selectCompanyEmail();
+    }, 300);
+}
+
+async function addCompany() {
+    try {
+        const data = {
+            name: $("companyName").value.trim(),
+            city: $("companyCity").value.trim(),
+            email: $("companyEmail").value.trim(),
+            phone: $("companyPhone").value.trim(),
+            website: $("companyWebsite").value.trim(),
+            sector: $("companySector").value.trim(),
+            address: $("companyAddress").value.trim()
+        };
+
+        if (!data.name) {
+            showMessage("companyMessage", "Entrez le nom de l'entreprise.", "error");
+            return;
+        }
+
+        await api("/api/companies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        });
+
+        showMessage("companyMessage", "Entreprise ajoutée.");
+
+        ["companyName", "companyCity", "companyEmail", "companyPhone",
+         "companyWebsite", "companySector", "companyAddress"].forEach(id => $(id).value = "");
+
+        await loadCompanies();
+    } catch (error) {
+        showMessage("companyMessage", error.message, "error");
+    }
+}
+
+async function deleteCompany(id) {
+    if (!confirm("Supprimer cette entreprise ?")) return;
+    try {
+        await api(`/api/companies/${id}`, { method: "DELETE" });
+        await loadCompanies();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function importCompanies() {
+    const file = $("excelFile").files[0];
+    if (!file) {
+        showMessage("importMessage", "Choisissez un fichier Excel ou CSV.", "error");
+        return;
+    }
+
+    const form = new FormData();
+    form.append("file", file);
+
+    try {
+        const r = await api("/api/import", { method: "POST", body: form });
+        showMessage("importMessage",
+            `${r.imported ?? 0} entreprises ajoutées, ${r.skipped ?? 0} ignorées (déjà présentes).`);
+        await loadCompanies();
+    } catch (error) {
+        showMessage("importMessage", error.message, "error");
+    }
+}
+
+/* ---------- Carte ---------- */
+
+let leafletMap = null;
+let markersLayer = null;
+
+async function loadMap() {
+    if (!window.L) {
+        throw new Error("La bibliothèque de carte n'a pas pu se charger. Vérifiez votre connexion Internet.");
+    }
+
+    if (!leafletMap) {
+        leafletMap = L.map("companyMap").setView([31.9, -6.5], 6);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 18,
+            attribution: "&copy; OpenStreetMap"
+        }).addTo(leafletMap);
+        markersLayer = L.layerGroup().addTo(leafletMap);
+    }
+
+    leafletMap.invalidateSize();
+
+    const data = await api("/api/map");
+    markersLayer.clearLayers();
+
+    const bounds = [];
+    data.points.forEach(p => {
+        const link = safeURL(p.website);
+        const popup =
+            `<strong>${escapeHTML(p.name)}</strong><br>${escapeHTML(p.city)}` +
+            (p.sector ? `<br>${escapeHTML(p.sector)}` : "") +
+            (link ? `<br><a href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer">Site web</a>` : "") +
+            `<br><a href="#" onclick="writeTo(${Number(p.id)}); return false;">Écrire</a>`;
+
+        L.marker([p.lat, p.lng]).addTo(markersLayer).bindPopup(popup);
+        bounds.push([p.lat, p.lng]);
+    });
+
+    if (bounds.length) leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+
+    $("mapCount").textContent = `(${data.points.length} sur ${data.total})`;
+    $("mapInfo").textContent = data.unknown
+        ? `${data.unknown} entreprise(s) n'ont pas de ville reconnue et ne sont pas affichées.`
+        : "Cliquez sur un marqueur pour voir l'entreprise.";
+}
+
+/* ---------- Candidatures ---------- */
+
+const STATUSES = ["À préparer", "Envoyée", "Relance", "Entretien", "Acceptée", "Refusée"];
+
+async function loadApplications() {
+    const data = await api("/api/applications");
+
+    $("applicationsTable").innerHTML = data.length
+        ? data.map(item => `
+            <tr>
+                <td><strong>${escapeHTML(item.company)}</strong></td>
+                <td>${escapeHTML(item.position)}</td>
+                <td>${escapeHTML(item.email)}</td>
+                <td><span class="status">${escapeHTML(item.status)}</span></td>
+                <td>${escapeHTML((item.created_at || "").slice(0, 10))}</td>
+                <td class="actions">
+                    <select onchange="updateApplication(${Number(item.id)}, this.value)">
+                        <option value="">Changer le statut</option>
+                        ${STATUSES.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join("")}
+                    </select>
+                    <button class="btn btn-danger btn-icon" title="Supprimer" aria-label="Supprimer cette candidature" onclick="deleteApplication(${Number(item.id)})">✕</button>
+                </td>
+            </tr>`).join("")
+        : '<tr><td colspan="6" class="empty">Aucune candidature.</td></tr>';
+}
+
+async function addApplication() {
+    try {
+        const company = $("appCompany").value.trim();
+        const position = $("appPosition").value.trim();
+
+        if (!company || !position) {
+            showMessage("appMessage", "Entrez le nom de l'entreprise et le poste.", "error");
+            return;
+        }
+
+        await api("/api/applications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                company, position,
+                email: $("appEmail").value.trim(),
+                status: $("appStatus").value
+            })
+        });
+
+        showMessage("appMessage", "Candidature enregistrée.");
+        await loadApplications();
+        await loadDashboard();
+    } catch (error) {
+        showMessage("appMessage", error.message, "error");
+    }
+}
+
+async function updateApplication(id, status) {
+    if (!status) return;
+    try {
+        await api(`/api/applications/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status })
+        });
+        await loadApplications();
+        await loadDashboard();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function deleteApplication(id) {
+    if (!confirm("Supprimer cette candidature ?")) return;
+    try {
+        await api(`/api/applications/${id}`, { method: "DELETE" });
+        await loadApplications();
+        await loadDashboard();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+/* ---------- Favoris ---------- */
+
+async function loadFavorites() {
+    const data = await api("/api/favorites");
+
+    $("favoritesList").innerHTML = data.length
+        ? data.map(item => {
+            const link = safeURL(item.url);
+            return `
+                <div class="result">
+                    <h4>${escapeHTML(item.title)}</h4>
+                    <p>${escapeHTML(item.company)}${item.location ? " — " + escapeHTML(item.location) : ""}</p>
+                    ${link ? `<p><a href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer">Consulter l'offre</a></p>` : ""}
+                    <button class="btn btn-danger" onclick="deleteFavorite(${Number(item.id)})">Supprimer</button>
+                </div>`;
+        }).join("")
+        : '<div class="empty">Aucun favori pour le moment.</div>';
+}
+
+async function addFavorite() {
+    try {
+        await api("/api/favorites", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title: $("favTitle").value.trim(),
+                company: $("favCompany").value.trim(),
+                location: $("favLocation").value.trim(),
+                url: $("favUrl").value.trim()
+            })
+        });
+        showMessage("favMessage", "Ajouté aux favoris.");
+        await loadFavorites();
+    } catch (error) {
+        showMessage("favMessage", error.message, "error");
+    }
+}
+
+async function deleteFavorite(id) {
+    try {
+        await api(`/api/favorites/${id}`, { method: "DELETE" });
+        await loadFavorites();
+        await loadDashboard();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+/* ---------- CV ---------- */
+
+async function generateCV() {
+    const button = $("generateCVButton");
+    button.disabled = true;
+    button.textContent = "Création en cours...";
+
+    const payload = {
+        name: $("cvGenName").value.trim(),
+        email: $("cvGenEmail").value.trim(),
+        phone: $("cvGenPhone").value.trim(),
+        city: $("cvGenCity").value.trim(),
+        target: $("cvGenTarget").value.trim(),
+        summary: $("cvGenSummary").value.trim(),
+        formation: $("cvGenFormation").value.trim(),
+        experience: $("cvGenExperience").value.trim(),
+        projects: $("cvGenProjects").value.trim(),
+        skills: $("cvGenSkills").value.trim(),
+        languages: $("cvGenLanguages").value.trim(),
+        certifications: $("cvGenCertifications").value.trim()
+    };
+
+    $("cvDownloads").innerHTML = "";
+    try {
+        const data = await api("/api/cv/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        showMessage("cvGenerateMessage", data.message || "CV créé avec succès.");
+        $("cvDownloads").innerHTML = `
+            <a class="btn" href="${data.pdf_url}">Télécharger le CV PDF</a>
+            <a class="btn btn-secondary" href="${data.docx_url}">Télécharger le CV Word</a>`;
+        showMessage("cvMessage", "Votre nouveau CV PDF est enregistré et sera joint aux emails.");
+    } catch (error) {
+        showMessage("cvGenerateMessage", error.message, "error");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Créer mon CV PDF + Word";
+    }
+}
+
+async function uploadCV() {
+    const file = $("cvFile").files[0];
+    if (!file) {
+        showMessage("cvMessage", "Choisissez un CV.", "error");
+        return;
+    }
+
+    const form = new FormData();
+    form.append("file", file);
+
+    try {
+        await api("/api/cv/upload", { method: "POST", body: form });
+        showMessage("cvMessage", "CV téléversé. Il sera joint à vos emails.");
+    } catch (error) {
+        showMessage("cvMessage", error.message, "error");
+    }
+}
+
+async function analyzeCV() {
+    $("cvAnalysis").innerHTML = '<p class="small">Analyse en cours...</p>';
+
+    try {
+        const data = await api("/api/cv/analyze", { method: "POST" });
+        const found = data.skills_found || [];
+        const missing = data.skills_missing || [];
+
+        $("cvAnalysis").innerHTML = `
+            <div class="result">
+                <h4>Compétences trouvées</h4>
+                <p>${escapeHTML(found.join(", ") || "Aucune")}</p>
+                <h4 style="margin-top:16px">Compétences absentes du CV</h4>
+                <p>${escapeHTML(missing.join(", ") || "Aucune")}</p>
+                <p class="small">Caractères analysés : ${Number(data.characters || 0)}</p>
+            </div>`;
+    } catch (error) {
+        $("cvAnalysis").innerHTML =
+            `<div class="message error">${escapeHTML(error.message)}</div>`;
+    }
+}
+
+/* ---------- Profil ---------- */
+
+async function loadProfile() {
+    const data = await api("/api/profile");
+    $("profileName").value = data.name || "";
+    $("profileCity").value = data.city || "";
+    $("profileTarget").value = data.target || "";
+    $("profileSkills").value = data.skills || "";
+    $("profileFormation").value = data.formation || "";
+    $("profileTelephone").value = data.phone || "";
+
+    // Préremplir le formulaire de création du CV avec le profil existant.
+    $("cvGenName").value = data.name || "";
+    $("cvGenEmail").value = $("userEmail").textContent || "";
+    $("cvGenPhone").value = data.phone || "";
+    $("cvGenCity").value = data.city || "";
+    $("cvGenTarget").value = data.target || "";
+    $("cvGenFormation").value = data.formation || "";
+    $("cvGenSkills").value = data.skills || "";
+
+    userName = (data.name || "").trim();
+    $("avatar").textContent = (userName || $("userEmail").textContent || "A").charAt(0).toUpperCase();
+    setHeader(currentPage);
+}
+
+async function saveProfile() {
+    try {
+        await api("/api/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: $("profileName").value.trim(),
+                city: $("profileCity").value.trim(),
+                target: $("profileTarget").value.trim(),
+                skills: $("profileSkills").value.trim(),
+                formation: $("profileFormation").value.trim(),
+                phone: $("profileTelephone").value.trim()
+            })
+        });
+        showMessage("profileMessage", "Profil enregistré.");
+        await loadProfile();
+    } catch (error) {
+        showMessage("profileMessage", error.message, "error");
+    }
+}
+
+/* ---------- Email ---------- */
+
+async function loadEmailCompanies() {
+    companiesCache = await api("/api/companies");
+
+    $("emailCompany").innerHTML =
+        '<option value="">Choisir une entreprise</option>' +
+        companiesCache.map(c =>
+            `<option value="${Number(c.id)}">${escapeHTML(c.name)}${c.email ? "" : " (pas d'email)"}</option>`
+        ).join("");
+
+    await loadEmailLogs();
+}
+
+function currentCompany() {
+    return companiesCache.find(c => Number(c.id) === Number($("emailCompany").value));
+}
+
+function selectCompanyEmail() {
+    const company = currentCompany();
+    if (!company) return;
+
+    $("emailTo").value = company.email || "";
+    $("emailSubject").value = `Candidature spontanée - ${company.name}`;
+}
+
+async function generateLetter() {
+    const company = currentCompany();
+
+    try {
+        const data = await api("/api/ai/letter", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                company: company?.name || "votre entreprise",
+                position: "Stage en Intelligence Artificielle et Data Science"
+            })
+        });
+
+        // Le message commence par "Objet : ..." : on sépare l'objet du corps
+        const body = (data.letter || "").replace(/^Objet\s*:.*\n+/i, "");
+        $("emailMessage").value = body;
+        if (company) $("emailSubject").value = data.subject || $("emailSubject").value;
+
+        showMessage("emailStatus", "Message généré. Relisez-le avant l'envoi.");
+    } catch (error) {
+        showMessage("emailStatus", error.message, "error");
+    }
+}
+
+async function sendEmail() {
+    const payload = {
+        to: $("emailTo").value.trim(),
+        subject: $("emailSubject").value.trim(),
+        message: $("emailMessage").value.trim(),
+        attach_cv: $("emailAttachCV").checked
+    };
+
+    if (!payload.to || !payload.subject || !payload.message) {
+        showMessage("emailStatus", "Complétez le destinataire, l'objet et le message.", "error");
+        return;
+    }
+
+    if (!confirm("Envoyer cet email à " + payload.to + " ?")) return;
+
+    try {
+        showMessage("emailStatus", "Envoi en cours...");
+        const data = await api("/api/email/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        showMessage("emailStatus", data.message || "Email envoyé.");
+        await loadEmailLogs();
+    } catch (error) {
+        showMessage("emailStatus", error.message, "error");
+    }
+}
+
+async function loadEmailLogs() {
+    try {
+        const data = await api("/api/email/logs");
+
+        $("emailLogs").innerHTML = data.length
+            ? data.map(item => `
+                <div class="result">
+                    <strong>${escapeHTML(item.recipient)}</strong>
+                    <p>${escapeHTML(item.subject)}</p>
+                    <span class="status">${escapeHTML(item.status)}</span>
+                    <p class="small">${escapeHTML(item.created_at)}</p>
+                    ${item.error ? `<p>${escapeHTML(item.error)}</p>` : ""}
+                </div>`).join("")
+            : '<div class="empty">Aucun email envoyé pour le moment.</div>';
+    } catch (error) {
+        $("emailLogs").innerHTML =
+            `<div class="message error">${escapeHTML(error.message)}</div>`;
+    }
+}
+
+/* ---------- Assistant IA ---------- */
+
+let chatHistory = [];
+
+function addChatMessage(text, type) {
+    const el = document.createElement("div");
+    el.className = "chat-message " + (type === "user" ? "user-message" : "ai-message");
+    el.textContent = text;
+    $("chatBox").appendChild(el);
+    $("chatBox").scrollTop = $("chatBox").scrollHeight;
+    return el;
+}
+
+function askSuggestion(text) {
+    $("chatInput").value = text;
+    sendChat();
+}
+
+function clearChat() {
+    chatHistory = [];
+    $("chatBox").innerHTML =
+        '<div class="chat-message ai-message">Nouvelle conversation. Posez votre question.</div>';
+}
+
+async function sendChat() {
+    const message = $("chatInput").value.trim();
+    if (!message) return;
+
+    $("chatInput").value = "";
+    $("chatSend").disabled = true;
+
+    addChatMessage(message, "user");
+    chatHistory.push({ role: "user", content: message });
+
+    const loading = addChatMessage("Réflexion en cours...", "ai");
+
+    try {
+        const data = await api("/api/ai/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages: chatHistory })
+        });
+
+        loading.textContent = data.answer || "Aucune réponse reçue.";
+        chatHistory.push({ role: "assistant", content: loading.textContent });
+    } catch (error) {
+        loading.textContent = "Erreur : " + error.message;
+        chatHistory.pop(); // on retire la question pour pouvoir réessayer
+    } finally {
+        $("chatSend").disabled = false;
+        $("chatInput").focus();
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    $("chatInput").addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendChat();
+        }
+    });
+
+    // Entrée dans l'écran de connexion = valider
+    ["authEmail", "authPassword", "authConfirm", "authName", "authPhone",
+     "authCity", "authFormation", "authTarget", "authSkills"].forEach(id => {
+        $(id).addEventListener("keydown", e => {
+            if (e.key === "Enter") submitAuth();
+        });
+    });
+});
+
+/* ---------- Démarrage ---------- */
+
+async function startApp() {
+    const me = await api("/api/auth/me");
+
+    if (!me.logged_in) {
+        showAuth();
+        return;
+    }
+
+    hideAuth();
+    $("userEmail").textContent = me.email;
+    $("avatar").textContent = me.email.charAt(0).toUpperCase();
+    setHeader("dashboard");
+    await loadDashboard();
+    await loadProfile();
+}
+
+startApp().catch(error =>
+    showMessage("globalError", "Erreur : " + error.message, "error")
+);
+</script>
+
+</body>
+</html>
